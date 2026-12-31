@@ -113,9 +113,17 @@ const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
  * entities. React escapes the result, so nothing here can inject markup.
  */
 export function commentText(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]*>/g, "")
+  let text = html.replace(/<br\s*\/?>/gi, " ");
+  // Repeat until nothing changes, so removing one tag can't join the
+  // pieces around it into another, then drop any unclosed `<` left over.
+  // Only decoded `&lt;` entities can put a `<` in the result.
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/<[^<>]*>/g, "");
+  } while (text !== previous);
+  return text
+    .replaceAll("<", "")
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, ref: string) => {
       if (ref[0] === "#") {
         const code = ref[1] === "x" || ref[1] === "X" ? Number.parseInt(ref.slice(2), 16) : Number.parseInt(ref.slice(1), 10);

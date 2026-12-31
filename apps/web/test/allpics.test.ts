@@ -56,5 +56,7 @@ describe("commentText", () => {
   it("never passes markup through", () => {
     expect(commentText("<script>alert(1)</script>hi")).toBe("alert(1)hi");
     expect(commentText("&lt;b&gt;")).toBe("<b>");
+    expect(commentText("<scr<b>ipt>alert(1)")).toBe("alert(1)");
+    expect(commentText("a <<b>script> b <img src=x")).toBe("a b img src=x");
   });
 });
