@@ -1,10 +1,15 @@
-# Runs the API and the web front end. They don't use a database yet; when
-# they do, point them at the MariaDB from insanejournal-perl's Compose
-# setup, which holds the schema both share.
+# Runs the API and the web front end. To see real pages, point the API at
+# the MariaDB from insanejournal-perl's Compose setup, which holds the
+# schema both share, by setting DB_GLOBAL_URL and DB_CLUSTER_1_URL (see
+# README.md).
 services:
   api:
     build: { context: ., target: api }
     ports: ["3001:3001"]
+    environment:
+      DB_GLOBAL_URL: ${DB_GLOBAL_URL:-}
+      DB_CLUSTER_1_URL: ${DB_CLUSTER_1_URL:-}
+      USERPIC_ROOT: ${USERPIC_ROOT:-}
   web:
     build: { context: ., target: web }
     ports: ["3000:3000"]

@@ -12,6 +12,18 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      # Settings from insanejournal-perl's docker/mariadb.cnf, which the
+      # shared schema depends on.
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: loj_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,7 +35,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - name: Configure MariaDB like the live site
+        run: |
+          docker exec "${{ job.services.mariadb.id }}" mariadb -uroot -ptest -e "
+            SET GLOBAL sql_mode = 'NO_ENGINE_SUBSTITUTION';
+            SET GLOBAL innodb_strict_mode = OFF;
+            ALTER DATABASE loj_test CHARACTER SET latin1 COLLATE latin1_swedish_ci;"
       - run: pnpm test
+        env:
+          TEST_DB_URL: mysql://root:test@127.0.0.1:3306/loj_test
       - run: pnpm build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
