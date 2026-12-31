@@ -1,7 +1,6 @@
-# Our build of Dreamwidth's CSS cleaner. Upstream's Dockerfile expects the
-# whole Dreamwidth tree as its context; this one builds from this folder, so
-# that `docker build -f css-cleaner.Dockerfile services/dreamwidth` works.
-# It has no architecture pinned, so it builds natively for ARM64 (Graviton)
+# Builds the service from this folder, which is laid out like upstream's
+# Cargo workspace; upstream's own Dockerfile expects the whole Dreamwidth tree
+# as its context. No architecture is pinned, so it builds natively for ARM64
 # as well as x86-64. Keep the stages in step with upstream's
 # etc/docker/css-cleaner/Dockerfile.
 FROM rust:1.100.1-bookworm AS build

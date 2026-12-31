@@ -1,7 +1,7 @@
 #!/bin/sh
 # Refresh the copy of Dreamwidth's Rust services from upstream.
 #
-#   services/dreamwidth/sync-upstream.sh [commit]   (default: main)
+#   services/css-cleaner/sync-upstream.sh [commit]   (default: main)
 #
 # The copied paths are overwritten wholesale, so a local change to them
 # must already be upstream, or be re-applied after the sync. Review the diff
