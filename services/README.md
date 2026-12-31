@@ -36,7 +36,7 @@ Dreamwidth's `LICENSE`. `UPSTREAM` names the commit.
 
 Files that are ours, not upstream's: `Dockerfile` (upstream's expects the
 whole Dreamwidth tree; ours has no architecture pinned, while upstream
-publishes x86-64 only), `smoke-test.sh`, `.dockerignore`, and
+publishes x86-64 only), `smoke-test.sh`, `.dockerignore`, `AGENTS.md` (how to work on it), and
 `sync-upstream.sh`, which refreshes the copy:
 `services/css-cleaner/sync-upstream.sh <commit>`. It overwrites the copied
 paths, then applies `patches/`.
