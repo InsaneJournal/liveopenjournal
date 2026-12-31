@@ -1,0 +1,21 @@
+{
+  "name": "@liveopenjournal/web",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"no web tests yet\"",
+    "dev": "next dev --port 3000",
+    "start": "next start --port 3000"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4"
+  }
+}
