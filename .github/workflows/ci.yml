@@ -50,3 +50,30 @@ jobs:
           done
           docker logs app
           exit 1
+
+  css-cleaner:
+    # Graviton runs ARM64; upstream only publishes an x86-64 image, so build
+    # and smoke-test both here.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build (runs the upstream tests)
+        run: docker build -f services/dreamwidth/css-cleaner.Dockerfile -t loj-css-cleaner services/dreamwidth
+      - name: Smoke test
+        run: |
+          docker run -d --name cleaner -p 127.0.0.1:8190:8190 loj-css-cleaner
+          for i in $(seq 1 30); do
+            out=$(printf 'p{color:red;background:url(javascript:x);width:expression(x)}' \
+              | curl -fsS --data-binary @- http://127.0.0.1:8190/v1/css/stylesheet) && break
+            sleep 1
+          done
+          docker logs cleaner
+          printf '%s\n' "$out"
+          printf '%s' "$out" | grep -q 'color: red'
+          ! printf '%s' "$out" | grep -qi 'javascript\|expression'
