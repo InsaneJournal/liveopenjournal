@@ -12,11 +12,15 @@ RUN cargo test --locked -p dw-css-cleaner -p dw-fetch \
     && cargo build --locked --release -p dw-css-cleaner
 
 FROM debian:bookworm-slim
-COPY --from=build /build/target/release/dw-css-cleaner /usr/local/bin/dw-css-cleaner
-COPY css-cleaner/profiles.json /etc/dw-css-cleaner/profiles.json
-RUN chmod 0644 /etc/dw-css-cleaner/profiles.json
+# Upstream names the binary dw-css-cleaner.
+COPY --from=build /build/target/release/dw-css-cleaner /usr/local/bin/css-cleaner
+COPY css-cleaner/profiles.json /etc/css-cleaner/profiles.json
+RUN chmod 0644 /etc/css-cleaner/profiles.json
 ENV DW_CSS_CLEANER_BIND=0.0.0.0:8190
-ENV DW_CSS_CLEANER_PROFILES=/etc/dw-css-cleaner/profiles.json
+ENV DW_CSS_CLEANER_PROFILES=/etc/css-cleaner/profiles.json
+# Origins see this when the service fetches a stylesheet; a deployment can
+# override it to name its own site.
+ENV DW_CSS_CLEANER_USER_AGENT=liveopenjournal-css-cleaner
 EXPOSE 8190/tcp
 USER 65534:65534
-ENTRYPOINT ["/usr/local/bin/dw-css-cleaner"]
+ENTRYPOINT ["/usr/local/bin/css-cleaner"]

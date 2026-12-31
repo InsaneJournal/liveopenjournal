@@ -62,7 +62,7 @@ impl Lookup for Table {
 }
 
 fn fetcher_with(table: Arc<Table>, roots: rustls::RootCertStore) -> Fetcher {
-    Fetcher::build(table, allow_test_server, roots).unwrap()
+    Fetcher::build(table, allow_test_server, roots, USER_AGENT).unwrap()
 }
 
 fn fetcher() -> Fetcher {
@@ -285,6 +285,24 @@ async fn returns_a_successful_response_and_sends_nothing_of_the_callers() {
     for header in ["authorization:", "cookie:", "proxy-", "referer:"] {
         assert!(!request.contains(header), "{header}");
     }
+}
+
+#[tokio::test]
+async fn sends_the_user_agent_it_was_given() {
+    let server = Server::start(|_, _| Reply::Send(response("200 OK", "", "p {}"))).await;
+    let fetcher = Fetcher::build(
+        Arc::new(Table::default()),
+        allow_test_server,
+        public_roots(),
+        "example-agent/1",
+    )
+    .unwrap();
+
+    let url = server.url("styles.example", "/a.css");
+    fetcher.get(&url, &LIMITS).await.unwrap();
+
+    let request = server.requests.lock().unwrap()[0].clone();
+    assert!(request.contains("user-agent: example-agent/1\r\n"));
 }
 
 #[tokio::test]

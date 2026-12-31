@@ -3,9 +3,9 @@
 #
 #   services/css-cleaner/sync-upstream.sh [commit]   (default: main)
 #
-# The copied paths are overwritten wholesale, so a local change to them
-# must already be upstream, or be re-applied after the sync. Review the diff
-# before committing it.
+# The copied paths are overwritten wholesale, then each file in patches/ is
+# applied in name order. Those patches are our changes that are not upstream
+# yet; delete one once upstream has it. Review the diff before committing it.
 set -eu
 
 ref=${1:-main}
@@ -30,10 +30,19 @@ done
 cp "$tmp/LICENSE" "$here/LICENSE"
 cp "$tmp/doc/CLEANER-POLICY.md" "$here/CLEANER-POLICY.md"
 
+for patch in "$here"/patches/*.patch; do
+    [ -e "$patch" ] || continue
+    if ! patch -s -p1 -N -d "$here" < "$patch"; then
+        echo "$(basename "$patch") no longer applies. If upstream has it now, delete it." >&2
+        exit 1
+    fi
+done
+
 cat > "$here/UPSTREAM" <<END
 repository: https://github.com/dreamwidth/dreamwidth
 commit: $commit
 paths: src/css-cleaner src/fetch src/Cargo.toml src/Cargo.lock src/rustfmt.toml src/README.md doc/CLEANER-POLICY.md LICENSE
+local patches: see patches/
 END
 
 echo "Synced Dreamwidth $commit"

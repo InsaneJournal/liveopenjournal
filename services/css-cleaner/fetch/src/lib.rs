@@ -153,7 +153,18 @@ pub struct Fetcher {
 
 impl Fetcher {
     pub fn new() -> Result<Self, reqwest::Error> {
-        Self::build(Arc::new(SystemLookup), address::is_public, public_roots())
+        Self::with_user_agent(USER_AGENT)
+    }
+
+    /// Like [`Fetcher::new`], but names the caller to origins as `user_agent`,
+    /// so a site running these services can identify its own requests.
+    pub fn with_user_agent(user_agent: &str) -> Result<Self, reqwest::Error> {
+        Self::build(
+            Arc::new(SystemLookup),
+            address::is_public,
+            public_roots(),
+            user_agent,
+        )
     }
 
     // Tests substitute these to reach a server on this machine.
@@ -161,6 +172,7 @@ impl Fetcher {
         lookup: Arc<dyn Lookup>,
         allowed: fn(IpAddr) -> bool,
         roots: rustls::RootCertStore,
+        user_agent: &str,
     ) -> Result<Self, reqwest::Error> {
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let mut tls = rustls::ClientConfig::builder_with_provider(provider)
@@ -186,7 +198,7 @@ impl Fetcher {
             .pool_max_idle_per_host(0)
             .dns_resolver(CheckedResolver { lookup, allowed })
             .default_headers(headers)
-            .user_agent(USER_AGENT)
+            .user_agent(user_agent)
             .build()?;
         Ok(Self { client, allowed })
     }

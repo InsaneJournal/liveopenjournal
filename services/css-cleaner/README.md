@@ -243,6 +243,9 @@ from it:
 - The caller chooses the timeout; `$LJ::CSS_FETCH_TIMEOUT` is not read.
 - The Perl `css_cleaner_transform` hook (HTTPS and proxy URL rewriting) is not
   applied to the output.
+- Origins see the user agent `dw-fetch/<version>` unless
+  `DW_CSS_CLEANER_USER_AGENT` names another, so another site running the
+  service can identify its own requests.
 
 ### Profiles
 

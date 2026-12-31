@@ -12,8 +12,10 @@ Each service gets its own folder here, holding:
 - an `UPSTREAM` file naming the source repository and commit it was
   copied from.
 
-Keep local changes small and send them upstream as pull requests, so the
-copy here can be refreshed from upstream without losing anything.
+Keep local changes small and send them upstream as pull requests. Until
+upstream takes one, it lives as a file in the service's `patches/` folder,
+which the sync script applies after each refresh, so the copy can be
+refreshed from upstream without losing anything.
 Changes that only make sense for one site belong in configuration (such
 as the cleaner's profiles file), not in the code.
 
@@ -37,7 +39,19 @@ whole Dreamwidth tree; ours has no architecture pinned, while upstream
 publishes x86-64 only), `smoke-test.sh`, `.dockerignore`, and
 `sync-upstream.sh`, which refreshes the copy:
 `services/css-cleaner/sync-upstream.sh <commit>`. It overwrites the copied
-paths, so put any change to them upstream first.
+paths, then applies `patches/`.
+
+Current patch: `0001-configurable-fetch-user-agent.patch` lets
+`DW_CSS_CLEANER_USER_AGENT` set the user agent sent when fetching a
+stylesheet, which otherwise names Dreamwidth's fetch crate. Our image
+installs the binary as `css-cleaner` and keeps its files under
+`/etc/css-cleaner/`.
+
+Upstream's names stay where changing them would break Dreamwidth's own
+callers or mean a large patch: the `DW_CSS_CLEANER_*` environment
+variables, the `X-DW-CSS-*` HTTP headers (which Dreamwidth's Perl client
+reads), and the crate names `dw-css-cleaner` and `dw-fetch`. The copyright
+headers stay as the licence requires.
 
 The service listens on port 8190 with no authentication, so it must only be
 reachable from the callers next to it. Upstream's README describes the

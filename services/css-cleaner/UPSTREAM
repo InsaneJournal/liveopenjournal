@@ -1,3 +1,4 @@
 repository: https://github.com/dreamwidth/dreamwidth
 commit: bb3c7c65069c84c6e6632294b64b65c27ec7c736
 paths: src/css-cleaner src/fetch src/Cargo.toml src/Cargo.lock src/rustfmt.toml src/README.md doc/CLEANER-POLICY.md LICENSE
+local patches: see patches/

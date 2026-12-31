@@ -37,6 +37,9 @@ use store::Store;
 const BIND_VARIABLE: &str = "DW_CSS_CLEANER_BIND";
 const DEFAULT_BIND: &str = "127.0.0.1:8190";
 const PROFILES_VARIABLE: &str = "DW_CSS_CLEANER_PROFILES";
+/// Names the service to the origins it fetches stylesheets from. Unset, the
+/// fetch crate's own name is used.
+const USER_AGENT_VARIABLE: &str = "DW_CSS_CLEANER_USER_AGENT";
 /// Where the file is when running from `src/`.
 const DEFAULT_PROFILES: &str = "css-cleaner/profiles.json";
 /// A request header: `1` asks for the answer to be compared with the input.
@@ -53,7 +56,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         store::describe(&store.snapshot())
     );
     watcher.spawn()?;
-    let fetcher = Fetcher::new()?;
+    let fetcher = match std::env::var(USER_AGENT_VARIABLE) {
+        Ok(user_agent) => Fetcher::with_user_agent(&user_agent)?,
+        Err(_) => Fetcher::new()?,
+    };
 
     let bind = std::env::var(BIND_VARIABLE).unwrap_or_else(|_| DEFAULT_BIND.to_string());
     let listener = tokio::net::TcpListener::bind(&bind).await?;
