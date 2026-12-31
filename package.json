@@ -1,0 +1,21 @@
+{
+  "name": "liveopenjournal",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "dev:api": "pnpm --filter @liveopenjournal/api dev",
+    "dev:web": "pnpm --filter @liveopenjournal/web dev"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

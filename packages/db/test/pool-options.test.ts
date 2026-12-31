@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { CONNECTION_CHARSET, poolOptions } from "../src/index.js";
+
+describe("poolOptions", () => {
+  it("talks latin1 so UTF-8 bytes pass through unchanged", () => {
+    const opts = poolOptions({ host: "db", user: "u", password: "p", database: "d" });
+    expect(opts.charset).toBe(CONNECTION_CHARSET);
+    expect(CONNECTION_CHARSET).toBe("latin1");
+  });
+
+  it("decodes string columns as UTF-8", () => {
+    const opts = poolOptions({ host: "db", user: "u", password: "p", database: "d" });
+    const bytes = Buffer.from("日記 ✓", "utf8");
+    const field = { type: "BLOB", characterSet: 8, string: (enc: BufferEncoding) => bytes.toString(enc) };
+    const cast = opts.typeCast as (f: unknown, next: () => unknown) => unknown;
+    expect(cast(field, () => "fallback")).toBe("日記 ✓");
+  });
+
+  it("leaves binary columns to the driver", () => {
+    const opts = poolOptions({ host: "db", user: "u", password: "p", database: "d" });
+    const field = { type: "BLOB", characterSet: 63, string: () => "wrong" };
+    const cast = opts.typeCast as (f: unknown, next: () => unknown) => unknown;
+    expect(cast(field, () => "raw")).toBe("raw");
+  });
+});

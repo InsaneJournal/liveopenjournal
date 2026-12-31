@@ -1,0 +1,12 @@
+# Runs the API and the web front end. They don't use a database yet; when
+# they do, point them at the MariaDB from insanejournal-perl's Compose
+# setup, which holds the schema both share.
+services:
+  api:
+    build: { context: ., target: api }
+    ports: ["3001:3001"]
+  web:
+    build: { context: ., target: web }
+    ports: ["3000:3000"]
+    environment:
+      API_URL: http://api:3001
