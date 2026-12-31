@@ -34,12 +34,18 @@ use fetch::Origin;
 use service::{respond, select_profile};
 use store::Store;
 
-const BIND_VARIABLE: &str = "DW_CSS_CLEANER_BIND";
+/// Prefix of the environment variables below. Another site running the service
+/// can build it with `CSS_CLEANER_ENV_PREFIX` set to use its own names.
+const ENV_PREFIX: &str = match option_env!("CSS_CLEANER_ENV_PREFIX") {
+    Some(prefix) => prefix,
+    None => "DW_",
+};
+const BIND_VARIABLE: &str = "CSS_CLEANER_BIND";
 const DEFAULT_BIND: &str = "127.0.0.1:8190";
-const PROFILES_VARIABLE: &str = "DW_CSS_CLEANER_PROFILES";
+const PROFILES_VARIABLE: &str = "CSS_CLEANER_PROFILES";
 /// Names the service to the origins it fetches stylesheets from. Unset, the
 /// fetch crate's own name is used.
-const USER_AGENT_VARIABLE: &str = "DW_CSS_CLEANER_USER_AGENT";
+const USER_AGENT_VARIABLE: &str = "CSS_CLEANER_USER_AGENT";
 /// Where the file is when running from `src/`.
 const DEFAULT_PROFILES: &str = "css-cleaner/profiles.json";
 /// A request header: `1` asks for the answer to be compared with the input.
@@ -47,7 +53,7 @@ const COMPARE_HEADER: &str = "x-dw-css-compare";
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let path = std::env::var_os(PROFILES_VARIABLE)
+    let path = std::env::var_os(setting(PROFILES_VARIABLE))
         .map_or_else(|| PathBuf::from(DEFAULT_PROFILES), PathBuf::from);
     let (store, watcher) = store::open(path.clone())?;
     eprintln!(
@@ -56,12 +62,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         store::describe(&store.snapshot())
     );
     watcher.spawn()?;
-    let fetcher = match std::env::var(USER_AGENT_VARIABLE) {
+    let fetcher = match std::env::var(setting(USER_AGENT_VARIABLE)) {
         Ok(user_agent) => Fetcher::with_user_agent(&user_agent)?,
         Err(_) => Fetcher::new()?,
     };
 
-    let bind = std::env::var(BIND_VARIABLE).unwrap_or_else(|_| DEFAULT_BIND.to_string());
+    let bind = std::env::var(setting(BIND_VARIABLE)).unwrap_or_else(|_| DEFAULT_BIND.to_string());
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     eprintln!(
         "dw-css-cleaner {ENGINE_REVISION} listening on {}",
@@ -69,6 +75,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     axum::serve(listener, router(store, fetcher)).await?;
     Ok(())
+}
+
+fn setting(name: &str) -> String {
+    format!("{ENV_PREFIX}{name}")
 }
 
 fn router(store: Arc<Store>, origin: impl Origin) -> Router {

@@ -247,6 +247,11 @@ from it:
   `DW_CSS_CLEANER_USER_AGENT` names another, so another site running the
   service can identify its own requests.
 
+The `DW_` at the start of each `DW_CSS_CLEANER_*` variable is a build-time
+default. Building with `CSS_CLEANER_ENV_PREFIX` set changes it, as in
+`CSS_CLEANER_ENV_PREFIX=LOJ_ cargo build`; set it to an empty string for plain
+`CSS_CLEANER_*` names.
+
 ### Profiles
 
 ```json

@@ -41,15 +41,17 @@ publishes x86-64 only), `smoke-test.sh`, `.dockerignore`, and
 `services/css-cleaner/sync-upstream.sh <commit>`. It overwrites the copied
 paths, then applies `patches/`.
 
-Current patch: `0001-configurable-fetch-user-agent.patch` lets
+Current patches: `0001-configurable-fetch-user-agent.patch` lets
 `DW_CSS_CLEANER_USER_AGENT` set the user agent sent when fetching a
-stylesheet, which otherwise names Dreamwidth's fetch crate. Our image
-installs the binary as `css-cleaner` and keeps its files under
-`/etc/css-cleaner/`.
+stylesheet, which otherwise names Dreamwidth's fetch crate. `0002-configurable-env-prefix.patch` makes the
+`DW_` prefix of the service's environment variables a build-time option
+(`CSS_CLEANER_ENV_PREFIX`), still `DW_` by default. Our image builds with an
+empty prefix, so its settings are `CSS_CLEANER_BIND`, `CSS_CLEANER_PROFILES`
+and `CSS_CLEANER_USER_AGENT`. It installs the binary as `css-cleaner` and
+keeps its files under `/etc/css-cleaner/`.
 
 Upstream's names stay where changing them would break Dreamwidth's own
-callers or mean a large patch: the `DW_CSS_CLEANER_*` environment
-variables, the `X-DW-CSS-*` HTTP headers (which Dreamwidth's Perl client
+callers or mean a large patch: the `X-DW-CSS-*` HTTP headers (which Dreamwidth's Perl client
 reads), and the crate names `dw-css-cleaner` and `dw-fetch`. The copyright
 headers stay as the licence requires.
 
