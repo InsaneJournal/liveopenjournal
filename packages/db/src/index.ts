@@ -1,8 +1,11 @@
 import { Kysely, MysqlDialect, type MysqlPool } from "kysely";
 import { createPool, type PoolOptions } from "mysql2";
-import type { GlobalDatabase } from "./schema.js";
+import type { ClusterDatabase, GlobalDatabase } from "./schema.js";
 
 export type * from "./schema.js";
+export * from "./config.js";
+export * from "./users.js";
+export * from "./userpics.js";
 
 export interface DbConfig {
   host: string;
@@ -46,12 +49,49 @@ export function poolOptions(config: DbConfig): PoolOptions {
   };
 }
 
-export function createGlobalDb(config: DbConfig): Kysely<GlobalDatabase> {
-  return new Kysely<GlobalDatabase>({
+function createDb<T>(config: DbConfig): Kysely<T> {
+  return new Kysely<T>({
     dialect: new MysqlDialect({
       // mysql2's own typings and Kysely's structural pool type disagree on
       // the connection callback's shape; the runtime objects match.
       pool: createPool(poolOptions(config)) as unknown as MysqlPool,
     }),
   });
+}
+
+export function createGlobalDb(config: DbConfig): Kysely<GlobalDatabase> {
+  return createDb<GlobalDatabase>(config);
+}
+
+export function createClusterDb(config: DbConfig): Kysely<ClusterDatabase> {
+  return createDb<ClusterDatabase>(config);
+}
+
+/**
+ * The global database plus a connection to each user cluster. A site
+ * that keeps everything in one database points every cluster at it.
+ */
+export class Databases {
+  readonly global: Kysely<GlobalDatabase>;
+  private readonly clusters = new Map<number, Kysely<ClusterDatabase>>();
+
+  constructor(global: DbConfig, clusters: ReadonlyMap<number, DbConfig>) {
+    this.global = createGlobalDb(global);
+    for (const [id, config] of clusters) {
+      this.clusters.set(id, createClusterDb(config));
+    }
+  }
+
+  /** Throws for a cluster with no configured connection. */
+  cluster(id: number): Kysely<ClusterDatabase> {
+    const db = this.clusters.get(id);
+    if (!db) {
+      throw new Error(`no database configured for cluster ${id}`);
+    }
+    return db;
+  }
+
+  async destroy(): Promise<void> {
+    await Promise.all([this.global.destroy(), ...[...this.clusters.values()].map((db) => db.destroy())]);
+  }
 }
