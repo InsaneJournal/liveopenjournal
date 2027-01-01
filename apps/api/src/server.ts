@@ -27,4 +27,11 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
+if (dbs) {
+  const unreachable = await dbs.warm();
+  if (unreachable.length) {
+    app.log.error({ unreachable }, "databases did not answer at startup");
+  }
+}
+
 await app.listen({ port, host });

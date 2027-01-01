@@ -57,6 +57,10 @@ describe.skipIf(!url)("against MariaDB", () => {
     await admin?.end();
   });
 
+  it("warms every database", async () => {
+    expect(await dbs.warm()).toEqual([]);
+  });
+
   it("finds an account and decodes its UTF-8 name", async () => {
     const account = await findAccount(dbs.global, "examplecat");
     expect(account).toMatchObject({ userid: 1, name: "Example Cat ✓", clusterid: 1, defaultpicid: 12 });
