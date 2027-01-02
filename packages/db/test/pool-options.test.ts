@@ -31,6 +31,8 @@ describe("connection lifetime", () => {
     expect(opts.idleTimeout).toBeLessThan(90_000);
     // mysql2 only runs its idle reaper when maxIdle is below the limit.
     expect(opts.maxIdle).toBeLessThan(opts.connectionLimit!);
+    // Closed with COM_QUIT, so the server doesn't log an aborted connection.
+    expect(opts.gracefulEnd).toBe(true);
   });
 
   it("gives up on connecting quickly and keeps connections alive", () => {
