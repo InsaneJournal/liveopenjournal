@@ -22,7 +22,7 @@ repository.
 | `apps/api/` | Fastify API. Routes follow Dreamwidth's OpenAPI spec where one exists |
 | `apps/web/` | Next.js front end. Talks to the API, never to the database |
 | `packages/db/` | Kysely data layer: table types and connections |
-| `services/` | Shared services copied from upstream (see its README) |
+| `services/` | Standalone services, mostly copied from upstream. Read `services/AGENTS.md` and the service's own `AGENTS.md` before changing anything there |
 
 ## The database
 
@@ -41,3 +41,6 @@ pnpm typecheck
 pnpm test
 pnpm build
 ```
+
+The checks above cover the TypeScript code only. Each service under
+`services/` has its own checks, listed in its `AGENTS.md`.

@@ -70,3 +70,50 @@ jobs:
           done
           docker logs app
           exit 1
+
+  services-list:
+    runs-on: ubuntu-24.04
+    outputs:
+      services: ${{ steps.list.outputs.services }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        # Every folder under services/ with a Dockerfile is a service.
+        run: |
+          services=$(for f in services/*/Dockerfile; do [ -e "$f" ] && basename "$(dirname "$f")"; done \
+            | jq -R . | jq -cs .)
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+
+  services:
+    needs: services-list
+    if: needs.services-list.outputs.services != '[]'
+    # Graviton runs ARM64, so every service is built and tested on both.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.services-list.outputs.services) }}
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    env:
+      SERVICE: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build -t "loj-$SERVICE" "services/$SERVICE"
+      - name: Smoke test
+        run: |
+          test=services/$SERVICE/smoke-test.sh
+          if [ ! -x "$test" ]; then echo "No $test"; exit 0; fi
+          docker run -d --name svc -P "loj-$SERVICE"
+          url=http://$(docker port svc | head -1 | sed 's/.* -> //')
+          for i in $(seq 1 30); do
+            "$test" "$url" && exit 0
+            sleep 1
+          done
+          docker logs svc
+          exit 1

@@ -1,0 +1,119 @@
+diff --git a/README.md b/README.md
+index c471941..81ed14a 100644
+--- a/README.md
++++ b/README.md
+@@ -243,6 +243,9 @@ from it:
+ - The caller chooses the timeout; `$LJ::CSS_FETCH_TIMEOUT` is not read.
+ - The Perl `css_cleaner_transform` hook (HTTPS and proxy URL rewriting) is not
+   applied to the output.
++- Origins see the user agent `dw-fetch/<version>` unless
++  `DW_CSS_CLEANER_USER_AGENT` names another, so another site running the
++  service can identify its own requests.
+ 
+ ### Profiles
+ 
+diff --git a/css-cleaner/src/main.rs b/css-cleaner/src/main.rs
+index f8235fb..ef7bf7a 100644
+--- a/css-cleaner/src/main.rs
++++ b/css-cleaner/src/main.rs
+@@ -37,6 +37,9 @@ use store::Store;
+ const BIND_VARIABLE: &str = "DW_CSS_CLEANER_BIND";
+ const DEFAULT_BIND: &str = "127.0.0.1:8190";
+ const PROFILES_VARIABLE: &str = "DW_CSS_CLEANER_PROFILES";
++/// Names the service to the origins it fetches stylesheets from. Unset, the
++/// fetch crate's own name is used.
++const USER_AGENT_VARIABLE: &str = "DW_CSS_CLEANER_USER_AGENT";
+ /// Where the file is when running from `src/`.
+ const DEFAULT_PROFILES: &str = "css-cleaner/profiles.json";
+ /// A request header: `1` asks for the answer to be compared with the input.
+@@ -53,7 +56,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
+         store::describe(&store.snapshot())
+     );
+     watcher.spawn()?;
+-    let fetcher = Fetcher::new()?;
++    let fetcher = match std::env::var(USER_AGENT_VARIABLE) {
++        Ok(user_agent) => Fetcher::with_user_agent(&user_agent)?,
++        Err(_) => Fetcher::new()?,
++    };
+ 
+     let bind = std::env::var(BIND_VARIABLE).unwrap_or_else(|_| DEFAULT_BIND.to_string());
+     let listener = tokio::net::TcpListener::bind(&bind).await?;
+diff --git a/fetch/src/lib.rs b/fetch/src/lib.rs
+index 1257fce..0941722 100644
+--- a/fetch/src/lib.rs
++++ b/fetch/src/lib.rs
+@@ -153,7 +153,18 @@ pub struct Fetcher {
+ 
+ impl Fetcher {
+     pub fn new() -> Result<Self, reqwest::Error> {
+-        Self::build(Arc::new(SystemLookup), address::is_public, public_roots())
++        Self::with_user_agent(USER_AGENT)
++    }
++
++    /// Like [`Fetcher::new`], but names the caller to origins as `user_agent`,
++    /// so a site running these services can identify its own requests.
++    pub fn with_user_agent(user_agent: &str) -> Result<Self, reqwest::Error> {
++        Self::build(
++            Arc::new(SystemLookup),
++            address::is_public,
++            public_roots(),
++            user_agent,
++        )
+     }
+ 
+     // Tests substitute these to reach a server on this machine.
+@@ -161,6 +172,7 @@ impl Fetcher {
+         lookup: Arc<dyn Lookup>,
+         allowed: fn(IpAddr) -> bool,
+         roots: rustls::RootCertStore,
++        user_agent: &str,
+     ) -> Result<Self, reqwest::Error> {
+         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+         let mut tls = rustls::ClientConfig::builder_with_provider(provider)
+@@ -186,7 +198,7 @@ impl Fetcher {
+             .pool_max_idle_per_host(0)
+             .dns_resolver(CheckedResolver { lookup, allowed })
+             .default_headers(headers)
+-            .user_agent(USER_AGENT)
++            .user_agent(user_agent)
+             .build()?;
+         Ok(Self { client, allowed })
+     }
+diff --git a/fetch/src/tests.rs b/fetch/src/tests.rs
+index 51cb252..99ab19b 100644
+--- a/fetch/src/tests.rs
++++ b/fetch/src/tests.rs
+@@ -62,7 +62,7 @@ impl Lookup for Table {
+ }
+ 
+ fn fetcher_with(table: Arc<Table>, roots: rustls::RootCertStore) -> Fetcher {
+-    Fetcher::build(table, allow_test_server, roots).unwrap()
++    Fetcher::build(table, allow_test_server, roots, USER_AGENT).unwrap()
+ }
+ 
+ fn fetcher() -> Fetcher {
+@@ -287,6 +287,24 @@ async fn returns_a_successful_response_and_sends_nothing_of_the_callers() {
+     }
+ }
+ 
++#[tokio::test]
++async fn sends_the_user_agent_it_was_given() {
++    let server = Server::start(|_, _| Reply::Send(response("200 OK", "", "p {}"))).await;
++    let fetcher = Fetcher::build(
++        Arc::new(Table::default()),
++        allow_test_server,
++        public_roots(),
++        "example-agent/1",
++    )
++    .unwrap();
++
++    let url = server.url("styles.example", "/a.css");
++    fetcher.get(&url, &LIMITS).await.unwrap();
++
++    let request = server.requests.lock().unwrap()[0].clone();
++    assert!(request.contains("user-agent: example-agent/1\r\n"));
++}
++
+ #[tokio::test]
+ async fn each_fetch_checks_the_host_even_if_the_origin_keeps_connections_open() {
+     let server = Server::start(|_, _| {
