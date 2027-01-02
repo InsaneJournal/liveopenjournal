@@ -106,3 +106,17 @@ describe("users routes", () => {
     await bare.close();
   });
 });
+
+describe("request timeout", () => {
+  it("answers 503 instead of hanging when the database never answers", async () => {
+    const stuck: JournalSource = {
+      findJournal: () => new Promise(() => {}),
+      userpics: async () => [],
+    };
+    const app = buildApp({ source: stuck, handlerTimeoutMs: 50 });
+    const res = await app.inject({ method: "GET", url: "/api/v1/users/examplecat/icons" });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ success: 0, error: "Timed out." });
+    await app.close();
+  });
+});

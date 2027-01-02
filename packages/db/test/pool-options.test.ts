@@ -23,3 +23,18 @@ describe("poolOptions", () => {
     expect(cast(field, () => "raw")).toBe("raw");
   });
 });
+
+describe("connection lifetime", () => {
+  const opts = poolOptions({ host: "db", user: "u", password: "p", database: "d" });
+
+  it("closes idle connections before the server's 90-second wait_timeout", () => {
+    expect(opts.idleTimeout).toBeLessThan(90_000);
+    // mysql2 only runs its idle reaper when maxIdle is below the limit.
+    expect(opts.maxIdle).toBeLessThan(opts.connectionLimit!);
+  });
+
+  it("gives up on connecting quickly and keeps connections alive", () => {
+    expect(opts.connectTimeout).toBeLessThanOrEqual(2_000);
+    expect(opts.enableKeepAlive).toBe(true);
+  });
+});

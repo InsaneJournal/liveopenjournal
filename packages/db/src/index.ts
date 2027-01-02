@@ -1,4 +1,4 @@
-import { Kysely, MysqlDialect, type MysqlPool } from "kysely";
+import { Kysely, MysqlDialect, sql, type MysqlPool } from "kysely";
 import { createPool, type PoolOptions } from "mysql2";
 import type { ClusterDatabase, GlobalDatabase } from "./schema.js";
 
@@ -17,6 +17,21 @@ export interface DbConfig {
 }
 
 /**
+ * Close idle connections well before the server does. Cluster databases
+ * drop connections idle for 90 seconds (`wait_timeout`); a connection the
+ * server has dropped fails on next use and leaves an "Aborted connection"
+ * warning in its log.
+ */
+export const IDLE_TIMEOUT_MS = 60_000;
+
+/**
+ * Give up on a new connection quickly. Queries answer in milliseconds, so
+ * a connection that takes longer than this is not coming, and waiting
+ * mysql2's default 10 seconds only holds the request open.
+ */
+export const CONNECT_TIMEOUT_MS = 2_000;
+
+/**
  * The tables store UTF-8 bytes in latin1 columns, as the Perl code always
  * has. Talking latin1 on the connection passes those bytes through
  * unchanged; any other charset would make the server convert them and
@@ -28,13 +43,23 @@ const BINARY_CHARSET = 63;
 const TEXT_TYPES = new Set(["VAR_STRING", "STRING", "VARCHAR", "BLOB", "TINY_BLOB", "MEDIUM_BLOB", "LONG_BLOB"]);
 
 export function poolOptions(config: DbConfig): PoolOptions {
+  const connectionLimit = config.connectionLimit ?? 5;
   return {
     host: config.host,
     port: config.port ?? 3306,
     user: config.user,
     password: config.password,
     database: config.database,
-    connectionLimit: config.connectionLimit ?? 5,
+    connectionLimit,
+    // mysql2 only closes idle connections when maxIdle is below the
+    // limit; then any idle longer than idleTimeout is closed.
+    maxIdle: Math.max(connectionLimit - 1, 0),
+    idleTimeout: IDLE_TIMEOUT_MS,
+    connectTimeout: CONNECT_TIMEOUT_MS,
+    // TCP keepalives, so a connection cut somewhere on the network path
+    // is noticed rather than hanging the next query.
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10_000,
     charset: CONNECTION_CHARSET,
     // Text columns hold UTF-8 bytes labelled latin1: read those bytes as
     // UTF-8. Binary columns (charset 63) stay Buffers. Writes will need the
@@ -89,6 +114,34 @@ export class Databases {
       throw new Error(`no database configured for cluster ${id}`);
     }
     return db;
+  }
+
+  /**
+   * Opens a connection to every database with a trivial query, so the
+   * first requests don't each pay for connecting, and a database that
+   * can't be reached shows up in the log at startup. Tries each one up to
+   * `attempts` times; returns the ones that never answered (as "global"
+   * or "cluster <id>") rather than throwing, so the service still starts.
+   */
+  async warm(attempts = 3): Promise<string[]> {
+    const targets: [string, Kysely<unknown>][] = [
+      ["global", this.global as Kysely<unknown>],
+      ...[...this.clusters].map(([id, db]): [string, Kysely<unknown>] => [`cluster ${id}`, db as Kysely<unknown>]),
+    ];
+    const results = await Promise.all(
+      targets.map(async ([name, db]) => {
+        for (let i = 0; i < attempts; i++) {
+          try {
+            await sql`SELECT 1`.execute(db);
+            return undefined;
+          } catch {
+            // Try again; the caller logs what never answered.
+          }
+        }
+        return name;
+      }),
+    );
+    return results.filter((name): name is string => name !== undefined);
   }
 
   async destroy(): Promise<void> {
