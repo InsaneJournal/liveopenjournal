@@ -55,6 +55,9 @@ export function poolOptions(config: DbConfig): PoolOptions {
     // limit; then any idle longer than idleTimeout is closed.
     maxIdle: Math.max(connectionLimit - 1, 0),
     idleTimeout: IDLE_TIMEOUT_MS,
+    // Say goodbye (COM_QUIT) when closing an idle connection instead of
+    // dropping the socket, which the server logs as an aborted connection.
+    gracefulEnd: true,
     connectTimeout: CONNECT_TIMEOUT_MS,
     // TCP keepalives, so a connection cut somewhere on the network path
     // is noticed rather than hanging the next query.
